@@ -1,3 +1,12 @@
+## [Unreleased]
+
+* **Breaking:** the passport (TD3) parser no longer swaps `O` and `0` in a
+  document number that does not match its check digit; it throws
+  `InvalidDocumentNumberException`, like the other parsers. The swap used the
+  check digit up: a number with another character misread could come out as a
+  different number that passed every check. A caller that reads the MRZ with
+  OCR should read it again instead
+
 ## [2.0.1]
 
 * Implements new ICAO9303 part 5 long document numbers for TD1 (by @nicoinn)

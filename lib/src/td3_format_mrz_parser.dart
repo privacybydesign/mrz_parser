@@ -42,7 +42,7 @@ class TD3MrzFormatParser {
     final countryCodeFixed =
         MrzFieldRecognitionDefectsFixer.fixCountryCode(countryCodeRaw);
     final namesFixed = MrzFieldRecognitionDefectsFixer.fixNames(namesRaw);
-    var documentNumberFixed = documentNumberRaw;
+    final documentNumberFixed = documentNumberRaw;
     final documentNumberCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(
       documentNumberCheckDigitRaw,
@@ -68,37 +68,12 @@ class TD3MrzFormatParser {
         ? MrzFieldRecognitionDefectsFixer.fixCheckDigit(finalCheckDigitRaw)
         : null;
 
-    var documentNumberIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
+    // The document number is taken as it was read. Swapping look-alike
+    // characters until the check digit fits would use the check digit up: a
+    // number misread somewhere else could then come out as another number
+    // that passes.
+    final documentNumberIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
         MrzCheckDigitCalculator.getCheckDigit(documentNumberFixed);
-
-    // If check digit doesn't match, try common OCR errors: O <-> 0
-    if (!documentNumberIsValid) {
-      // Try replacing 'O' with '0'
-      if (documentNumberFixed.contains('O')) {
-        final documentNumberCorrected =
-            documentNumberFixed.replaceAll('O', '0');
-        final correctedIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
-            MrzCheckDigitCalculator.getCheckDigit(documentNumberCorrected);
-
-        if (correctedIsValid) {
-          documentNumberFixed = documentNumberCorrected;
-          documentNumberIsValid = true;
-        }
-      }
-
-      // Try replacing '0' with 'O' if still not valid
-      if (!documentNumberIsValid && documentNumberFixed.contains('0')) {
-        final documentNumberCorrected =
-            documentNumberFixed.replaceAll('0', 'O');
-        final correctedIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
-            MrzCheckDigitCalculator.getCheckDigit(documentNumberCorrected);
-
-        if (correctedIsValid) {
-          documentNumberFixed = documentNumberCorrected;
-          documentNumberIsValid = true;
-        }
-      }
-    }
 
     if (!documentNumberIsValid) {
       throw const InvalidDocumentNumberException();
