@@ -70,7 +70,14 @@ class TD1MrzFormatParser {
         MrzFieldRecognitionDefectsFixer.fixDocumentType(documentTypeRaw);
     final countryCodeFixed =
         MrzFieldRecognitionDefectsFixer.fixCountryCode(countryCodeRaw);
-    final documentNumberFixed = documentNumberRaw;
+    final nationalityFixed =
+        MrzFieldRecognitionDefectsFixer.fixNationality(nationalityRaw);
+    final documentNumberFixed =
+        MrzFieldRecognitionDefectsFixer.fixDocumentNumber(
+      documentNumberRaw,
+      issuingState: countryCodeFixed,
+      nationality: nationalityFixed,
+    );
 
     final documentNumberCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(
@@ -90,8 +97,6 @@ class TD1MrzFormatParser {
         MrzFieldRecognitionDefectsFixer.fixDate(expiryDateRaw);
     final expiryDateCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(expiryDateCheckDigitRaw);
-    final nationalityFixed =
-        MrzFieldRecognitionDefectsFixer.fixNationality(nationalityRaw);
     final optionalData2Fixed = optionalData2Raw;
     final finalCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(finalCheckDigitRaw);

@@ -42,13 +42,18 @@ class TD3MrzFormatParser {
     final countryCodeFixed =
         MrzFieldRecognitionDefectsFixer.fixCountryCode(countryCodeRaw);
     final namesFixed = MrzFieldRecognitionDefectsFixer.fixNames(namesRaw);
-    final documentNumberFixed = documentNumberRaw;
+    final nationalityFixed =
+        MrzFieldRecognitionDefectsFixer.fixNationality(nationalityRaw);
+    final documentNumberFixed =
+        MrzFieldRecognitionDefectsFixer.fixDocumentNumber(
+      documentNumberRaw,
+      issuingState: countryCodeFixed,
+      nationality: nationalityFixed,
+    );
     final documentNumberCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(
       documentNumberCheckDigitRaw,
     );
-    final nationalityFixed =
-        MrzFieldRecognitionDefectsFixer.fixNationality(nationalityRaw);
     final birthDateFixed =
         MrzFieldRecognitionDefectsFixer.fixDate(birthDateRaw);
     final birthDateCheckDigitFixed =
@@ -68,10 +73,9 @@ class TD3MrzFormatParser {
         ? MrzFieldRecognitionDefectsFixer.fixCheckDigit(finalCheckDigitRaw)
         : null;
 
-    // The document number is taken as it was read. Swapping look-alike
-    // characters until the check digit fits would use the check digit up: a
-    // number misread somewhere else could then come out as another number
-    // that passes.
+    // No character of the document number is swapped to make this fit. That
+    // would use the check digit up: a number misread somewhere else could
+    // then come out as another number that passes.
     final documentNumberIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
         MrzCheckDigitCalculator.getCheckDigit(documentNumberFixed);
 

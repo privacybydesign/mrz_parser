@@ -749,84 +749,167 @@ void main() {
   });
 
   group('a document number that does not match its check digit', () {
-    // The parser takes the document number as it was read. It used to swap
-    // every O for a 0, or every 0 for an O, until the check digit fitted. That
-    // uses the check digit up: a number misread somewhere else can then come
-    // out as another number that passes every check.
+    // No character of the document number is swapped to make the check digit
+    // fit. The parser used to swap every O for a 0, or every 0 for an O, until
+    // it did. That uses the check digit up: a number misread somewhere else
+    // can then come out as another number that passes every check.
+    //
+    // The ICAO specimen, L898902C3, and the same passport with the made-up
+    // number LO98902C3, which has the letter O.
+    const names = 'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<';
+
+    void expectRefused(String secondLine) {
+      final input = [names, secondLine];
+      expect(
+        () => PassportMrzParser().parse(input),
+        throwsA(isA<InvalidDocumentNumberException>()),
+      );
+      expect(PassportMrzParser().tryParse(input), isNull);
+    }
+
     test(
       'a number with the letter O is returned as read when its check digit fits',
       () => expectResultPassport(
-        input: [
-          'P<NLDDEVRIES<<JAN<<<<<<<<<<<<<<<<<<<<<<<<<<<',
-          'NPOBR4N678NLD8501019M3012316<<<<<<<<<<<<<<08',
-        ],
+        input: [names, 'LO98902C34UTO7408122F1204159ZE184226B<<<<<14'],
         expectedOutput: PassportMrzResult(
           documentType: 'P',
-          countryCode: 'NLD',
-          surnames: 'DEVRIES',
-          givenNames: 'JAN',
-          documentNumber: 'NPOBR4N67',
-          nationalityCountryCode: 'NLD',
-          birthDate: DateTime(1985),
-          sex: Sex.male,
-          expiryDate: DateTime(2030, 12, 31),
-          personalNumber: '',
+          countryCode: 'UTO',
+          surnames: 'ERIKSSON',
+          givenNames: 'ANNA MARIA',
+          documentNumber: 'LO98902C3',
+          nationalityCountryCode: 'UTO',
+          birthDate: DateTime(1974, 08, 12),
+          sex: Sex.female,
+          expiryDate: DateTime(2012, 04, 15),
+          personalNumber: 'ZE184226B',
         ),
       ),
     );
 
     test('a 0 read where an O is printed is refused, not swapped', () {
-      const input = [
-        'P<NLDDEVRIES<<JAN<<<<<<<<<<<<<<<<<<<<<<<<<<<',
-        'NP0BR4N678NLD8501019M3012316<<<<<<<<<<<<<<08',
-      ];
-
-      expect(
-        () => PassportMrzParser().parse(input),
-        throwsA(isA<InvalidDocumentNumberException>()),
-      );
-      expect(PassportMrzParser().tryParse(input), isNull);
+      expectRefused('L098902C34UTO7408122F1204159ZE184226B<<<<<14');
     });
 
     test('an O read where a 0 is printed is refused, not swapped', () {
-      // The ICAO specimen, L898902C3, with its 0 read as an O.
-      const input = [
-        'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
-        'L8989O2C36UTO7408122F1204159ZE184226B<<<<<10',
-      ];
-
-      expect(
-        () => PassportMrzParser().parse(input),
-        throwsA(isA<InvalidDocumentNumberException>()),
-      );
-      expect(PassportMrzParser().tryParse(input), isNull);
+      expectRefused('L8989O2C36UTO7408122F1204159ZE184226B<<<<<10');
     });
 
     test('a misread of another character does not come out as another number',
         () {
-      // The ICAO specimen, L898902C3, with its second 8 read as a 6. Swapping
-      // the 0 for an O made the check digit and the composite check digit fit
-      // again, so this used to parse as L8969O2C3: a number that is not on the
-      // document.
-      const input = [
-        'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
-        'L896902C36UTO7408122F1204159ZE184226B<<<<<10',
-      ];
-
-      expect(
-        () => PassportMrzParser().parse(input),
-        throwsA(isA<InvalidDocumentNumberException>()),
-      );
-      expect(PassportMrzParser().tryParse(input), isNull);
+      // The second 8 read as a 6. Swapping the 0 for an O made the check digit
+      // and the composite check digit fit again, so this used to parse as
+      // L8969O2C3: a number that is not on the document.
+      expectRefused('L896902C36UTO7408122F1204159ZE184226B<<<<<10');
     });
 
     test('a wrong check digit is refused', () {
+      expectRefused('L898902C37UTO7408122F1204159ZE184226B<<<<<10');
+    });
+  });
+
+  group('the number of a Dutch passport or identity card', () {
+    // The Netherlands does not use the letter O in these numbers, so an O read
+    // in one is a 0. That is known from the format of the document and does
+    // not look at the check digit, which still rejects every other misread.
+    //
+    // Made-up documents with the number NX0B815K7.
+    const number = 'NX0B815K7';
+    const passportNames = 'P<NLDJANSSEN<<ROOS<<<<<<<<<<<<<<<<<<<<<<<<<<';
+    const passportData = 'NX0B815K74NLD6503101F3108022<<<<<<<<<<<<<<<4';
+    const cardData = '6503101F3108022NLD<<<<<<<<<<<4';
+    const cardNames = 'JANSSEN<<ROOS<<<<<<<<<<<<<<<<<';
+
+    List<String> passport({String data = passportData}) =>
+        [passportNames, data];
+    List<String> card({String first = 'I<NLDNX0B815K74<<<<<<<<<<<<<<<'}) =>
+        [first, cardData, cardNames];
+
+    test('is returned as printed', () {
+      expect(PassportMrzParser().parse(passport()).documentNumber, number);
+      expect(IdCardMrzParser().parse(card()).documentNumber, number);
+    });
+
+    test('an O read in the number of a passport is a 0', () {
+      final result = PassportMrzParser().parse(
+        passport(data: 'NXOB815K74NLD6503101F3108022<<<<<<<<<<<<<<<4'),
+      );
+
+      expect(result.documentNumber, number);
+      // The O's of the name are no part of the number.
+      expect(result.givenNames, 'ROOS');
+    });
+
+    test('an O read in the number of an identity card is a 0', () {
+      final result = IdCardMrzParser().parse(
+        card(first: 'I<NLDNXOB815K74<<<<<<<<<<<<<<<'),
+      );
+
+      expect(result.documentNumber, number);
+      expect(result.givenNames, 'ROOS');
+    });
+
+    test('every O read in the number is a 0', () {
+      // NX0B81502, with both of its zeros read as an O.
       expect(
-        () => PassportMrzParser().parse([
-          'P<NLDDEVRIES<<JAN<<<<<<<<<<<<<<<<<<<<<<<<<<<',
-          'NP0BR4N679NLD8501019M3012316<<<<<<<<<<<<<<08',
-        ]),
+        PassportMrzParser()
+            .parse(
+              passport(data: 'NXOB815O29NLD6503101F3108022<<<<<<<<<<<<<<<4'),
+            )
+            .documentNumber,
+        'NX0B81502',
+      );
+      expect(
+        IdCardMrzParser()
+            .parse(card(first: 'I<NLDNXOB815O29<<<<<<<<<<<<<<<'))
+            .documentNumber,
+        'NX0B81502',
+      );
+    });
+
+    test('another misread is refused, with or without an O read for a 0', () {
+      for (final data in [
+        // The 8 read as a B.
+        'NX0BB15K74NLD6503101F3108022<<<<<<<<<<<<<<<4',
+        'NXOBB15K74NLD6503101F3108022<<<<<<<<<<<<<<<4',
+        // The check digit read as a 5.
+        'NXOB815K75NLD6503101F3108022<<<<<<<<<<<<<<<4',
+      ]) {
+        expect(
+          () => PassportMrzParser().parse(passport(data: data)),
+          throwsA(isA<InvalidDocumentNumberException>()),
+          reason: data,
+        );
+      }
+      expect(
+        () => IdCardMrzParser().parse(
+          card(first: 'I<NLDNXOBB15K74<<<<<<<<<<<<<<<'),
+        ),
         throwsA(isA<InvalidDocumentNumberException>()),
+      );
+    });
+
+    test('a residence permit the Netherlands issued keeps its O', () {
+      // Issued by the Netherlands to someone who is not a national. Its number
+      // may have an O: NXOB815K7.
+      expect(
+        IdCardMrzParser().parse([
+          'I<NLDNXOB815K78<<<<<<<<<<<<<<<',
+          '6503101F3108022UTO<<<<<<<<<<<6',
+          'ERIKSSON<<ANNA<MARIA<<<<<<<<<<',
+        ]).documentNumber,
+        'NXOB815K7',
+      );
+    });
+
+    test('an identity card of another state keeps its O', () {
+      // A passport of another state is in the group above.
+      expect(
+        IdCardMrzParser().parse([
+          'I<UTODO31458903<<<<<<<<<<<<<<<',
+          '7408122F1204159UTO<<<<<<<<<<<4',
+          'ERIKSSON<<ANNA<MARIA<<<<<<<<<<',
+        ]).documentNumber,
+        'DO3145890',
       );
     });
   });

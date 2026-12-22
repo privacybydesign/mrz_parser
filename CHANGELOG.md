@@ -6,6 +6,12 @@
   check digit up: a number with another character misread could come out as a
   different number that passed every check. A caller that reads the MRZ with
   OCR should read it again instead
+* The passport (TD3) and identity card (TD1) parsers read an `O` in the
+  document number of a Dutch passport or identity card as a `0`. The
+  Netherlands does not use the letter O in those numbers. The rule goes by the
+  issuing state and the nationality, both `NLD`, and not by the check digit,
+  which still rejects the result. A Dutch residence permit and a document of
+  another state keep their `O`
 
 ## [2.0.1]
 
