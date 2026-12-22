@@ -812,17 +812,21 @@ void main() {
     // in one is a 0. That is known from the format of the document and does
     // not look at the check digit, which still rejects every other misread.
     //
-    // Made-up documents with the number NX0B815K7.
+    // Made-up documents with the number NX0B815K7, that expire on 2 August
+    // 2028.
     const number = 'NX0B815K7';
     const passportNames = 'P<NLDJANSSEN<<ROOS<<<<<<<<<<<<<<<<<<<<<<<<<<';
-    const passportData = 'NX0B815K74NLD6503101F3108022<<<<<<<<<<<<<<<4';
-    const cardData = '6503101F3108022NLD<<<<<<<<<<<4';
+    const passportData = 'NX0B815K74NLD6503101F2808026<<<<<<<<<<<<<<<6';
+    const cardData = '6503101F2808026NLD<<<<<<<<<<<6';
     const cardNames = 'JANSSEN<<ROOS<<<<<<<<<<<<<<<<<';
 
     List<String> passport({String data = passportData}) =>
         [passportNames, data];
-    List<String> card({String first = 'I<NLDNX0B815K74<<<<<<<<<<<<<<<'}) =>
-        [first, cardData, cardNames];
+    List<String> card({
+      String first = 'I<NLDNX0B815K74<<<<<<<<<<<<<<<',
+      String data = cardData,
+    }) =>
+        [first, data, cardNames];
 
     test('is returned as printed', () {
       expect(PassportMrzParser().parse(passport()).documentNumber, number);
@@ -831,7 +835,7 @@ void main() {
 
     test('an O read in the number of a passport is a 0', () {
       final result = PassportMrzParser().parse(
-        passport(data: 'NXOB815K74NLD6503101F3108022<<<<<<<<<<<<<<<4'),
+        passport(data: 'NXOB815K74NLD6503101F2808026<<<<<<<<<<<<<<<6'),
       );
 
       expect(result.documentNumber, number);
@@ -853,7 +857,7 @@ void main() {
       expect(
         PassportMrzParser()
             .parse(
-              passport(data: 'NXOB815O29NLD6503101F3108022<<<<<<<<<<<<<<<4'),
+              passport(data: 'NXOB815O29NLD6503101F2808026<<<<<<<<<<<<<<<6'),
             )
             .documentNumber,
         'NX0B81502',
@@ -869,10 +873,10 @@ void main() {
     test('another misread is refused, with or without an O read for a 0', () {
       for (final data in [
         // The 8 read as a B.
-        'NX0BB15K74NLD6503101F3108022<<<<<<<<<<<<<<<4',
-        'NXOBB15K74NLD6503101F3108022<<<<<<<<<<<<<<<4',
+        'NX0BB15K74NLD6503101F2808026<<<<<<<<<<<<<<<6',
+        'NXOBB15K74NLD6503101F2808026<<<<<<<<<<<<<<<6',
         // The check digit read as a 5.
-        'NXOB815K75NLD6503101F3108022<<<<<<<<<<<<<<<4',
+        'NXOB815K75NLD6503101F2808026<<<<<<<<<<<<<<<6',
       ]) {
         expect(
           () => PassportMrzParser().parse(passport(data: data)),
@@ -888,13 +892,78 @@ void main() {
       );
     });
 
+    group('that has no 0 either', () {
+      // Since 1 December 2019 the Netherlands leaves the 0 out as well. These
+      // documents are valid for ten years at most, so one that expires on or
+      // after 1 December 2029 has no 0, and an O read in it is some other
+      // character.
+      test('keeps the O it was read with, which the check digit refuses', () {
+        // Expires on 1 December 2029.
+        expect(
+          () => PassportMrzParser().parse(
+            passport(data: 'NXOB815K74NLD6503101F2912017<<<<<<<<<<<<<<<8'),
+          ),
+          throwsA(isA<InvalidDocumentNumberException>()),
+        );
+        expect(
+          () => IdCardMrzParser().parse(
+            card(
+              first: 'I<NLDNXOB815K74<<<<<<<<<<<<<<<',
+              data: '6503101F2912017NLD<<<<<<<<<<<8',
+            ),
+          ),
+          throwsA(isA<InvalidDocumentNumberException>()),
+        );
+      });
+
+      test('is returned as printed', () {
+        expect(
+          PassportMrzParser()
+              .parse(
+                passport(data: 'NX0B815K74NLD6503101F2912017<<<<<<<<<<<<<<<8'),
+              )
+              .documentNumber,
+          number,
+        );
+        expect(
+          IdCardMrzParser()
+              .parse(card(data: '6503101F2912017NLD<<<<<<<<<<<8'))
+              .documentNumber,
+          number,
+        );
+      });
+
+      test('does not count for a document that expires a day earlier', () {
+        // Expires on 30 November 2029, so issued before the 0 was left out.
+        expect(
+          PassportMrzParser()
+              .parse(
+                passport(data: 'NXOB815K74NLD6503101F2911308<<<<<<<<<<<<<<<6'),
+              )
+              .documentNumber,
+          number,
+        );
+        expect(
+          IdCardMrzParser()
+              .parse(
+                card(
+                  first: 'I<NLDNXOB815K74<<<<<<<<<<<<<<<',
+                  data: '6503101F2911308NLD<<<<<<<<<<<6',
+                ),
+              )
+              .documentNumber,
+          number,
+        );
+      });
+    });
+
     test('a residence permit the Netherlands issued keeps its O', () {
       // Issued by the Netherlands to someone who is not a national. Its number
       // may have an O: NXOB815K7.
       expect(
         IdCardMrzParser().parse([
           'I<NLDNXOB815K78<<<<<<<<<<<<<<<',
-          '6503101F3108022UTO<<<<<<<<<<<6',
+          '6503101F2808026UTO<<<<<<<<<<<8',
           'ERIKSSON<<ANNA<MARIA<<<<<<<<<<',
         ]).documentNumber,
         'NXOB815K7',

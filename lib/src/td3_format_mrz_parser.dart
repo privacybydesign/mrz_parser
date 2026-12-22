@@ -44,11 +44,14 @@ class TD3MrzFormatParser {
     final namesFixed = MrzFieldRecognitionDefectsFixer.fixNames(namesRaw);
     final nationalityFixed =
         MrzFieldRecognitionDefectsFixer.fixNationality(nationalityRaw);
+    final expiryDateFixed =
+        MrzFieldRecognitionDefectsFixer.fixDate(expiryDateRaw);
     final documentNumberFixed =
         MrzFieldRecognitionDefectsFixer.fixDocumentNumber(
       documentNumberRaw,
       issuingState: countryCodeFixed,
       nationality: nationalityFixed,
+      expiryDate: expiryDateFixed,
     );
     final documentNumberCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(
@@ -59,8 +62,6 @@ class TD3MrzFormatParser {
     final birthDateCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(birthDateCheckDigitRaw);
     final sexFixed = MrzFieldRecognitionDefectsFixer.fixSex(sexRaw);
-    final expiryDateFixed =
-        MrzFieldRecognitionDefectsFixer.fixDate(expiryDateRaw);
     final expiryDateCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(expiryDateCheckDigitRaw);
     final optionalDataFixed = optionalDataRaw;
