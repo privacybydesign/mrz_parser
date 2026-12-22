@@ -42,20 +42,26 @@ class TD3MrzFormatParser {
     final countryCodeFixed =
         MrzFieldRecognitionDefectsFixer.fixCountryCode(countryCodeRaw);
     final namesFixed = MrzFieldRecognitionDefectsFixer.fixNames(namesRaw);
-    var documentNumberFixed = documentNumberRaw;
+    final nationalityFixed =
+        MrzFieldRecognitionDefectsFixer.fixNationality(nationalityRaw);
+    final expiryDateFixed =
+        MrzFieldRecognitionDefectsFixer.fixDate(expiryDateRaw);
+    final documentNumberFixed =
+        MrzFieldRecognitionDefectsFixer.fixDocumentNumber(
+      documentNumberRaw,
+      issuingState: countryCodeFixed,
+      nationality: nationalityFixed,
+      expiryDate: expiryDateFixed,
+    );
     final documentNumberCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(
       documentNumberCheckDigitRaw,
     );
-    final nationalityFixed =
-        MrzFieldRecognitionDefectsFixer.fixNationality(nationalityRaw);
     final birthDateFixed =
         MrzFieldRecognitionDefectsFixer.fixDate(birthDateRaw);
     final birthDateCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(birthDateCheckDigitRaw);
     final sexFixed = MrzFieldRecognitionDefectsFixer.fixSex(sexRaw);
-    final expiryDateFixed =
-        MrzFieldRecognitionDefectsFixer.fixDate(expiryDateRaw);
     final expiryDateCheckDigitFixed =
         MrzFieldRecognitionDefectsFixer.fixCheckDigit(expiryDateCheckDigitRaw);
     final optionalDataFixed = optionalDataRaw;
@@ -68,37 +74,11 @@ class TD3MrzFormatParser {
         ? MrzFieldRecognitionDefectsFixer.fixCheckDigit(finalCheckDigitRaw)
         : null;
 
-    var documentNumberIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
+    // No character of the document number is swapped to make this fit. That
+    // would use the check digit up: a number misread somewhere else could
+    // then come out as another number that passes.
+    final documentNumberIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
         MrzCheckDigitCalculator.getCheckDigit(documentNumberFixed);
-
-    // If check digit doesn't match, try common OCR errors: O <-> 0
-    if (!documentNumberIsValid) {
-      // Try replacing 'O' with '0'
-      if (documentNumberFixed.contains('O')) {
-        final documentNumberCorrected =
-            documentNumberFixed.replaceAll('O', '0');
-        final correctedIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
-            MrzCheckDigitCalculator.getCheckDigit(documentNumberCorrected);
-
-        if (correctedIsValid) {
-          documentNumberFixed = documentNumberCorrected;
-          documentNumberIsValid = true;
-        }
-      }
-
-      // Try replacing '0' with 'O' if still not valid
-      if (!documentNumberIsValid && documentNumberFixed.contains('0')) {
-        final documentNumberCorrected =
-            documentNumberFixed.replaceAll('0', 'O');
-        final correctedIsValid = int.tryParse(documentNumberCheckDigitFixed) ==
-            MrzCheckDigitCalculator.getCheckDigit(documentNumberCorrected);
-
-        if (correctedIsValid) {
-          documentNumberFixed = documentNumberCorrected;
-          documentNumberIsValid = true;
-        }
-      }
-    }
 
     if (!documentNumberIsValid) {
       throw const InvalidDocumentNumberException();
